@@ -82,6 +82,30 @@ expect_package() {
   [ "$actual" = "$4" ] || fail "$1-$2 on $3" "$4" "$actual"
 }
 
+expect_no_package() {
+  actual="$(
+    # shellcheck disable=SC2329
+    detect_platform() { printf '%s' "$mock_platform"; }
+    # shellcheck disable=SC2329
+    detect_arch() { printf '%s' "$mock_arch"; }
+    # shellcheck disable=SC2329
+    is_glibc_compatible() { [ "$libc" = 'glibc' ]; }
+    # shellcheck disable=SC2329
+    ohai() { :; }
+    # Reaching the download means the target was not refused.
+    # shellcheck disable=SC2329
+    fetch_verified_package() { printf 'DOWNLOADED %s' "$1"; exit 0; }
+    mock_platform="$1"
+    mock_arch="$2"
+    libc="$3"
+    PNPM_VERSION="${5:-12.0.0}" download_and_install 2>&1
+  )" || true
+  case "$actual" in
+    *"$4"*) ;;
+    *) fail "$1-$2 on $3" "mentions $4" "$actual" ;;
+  esac
+}
+
 expect_arch x86_64 x64
 expect_arch aarch64 arm64
 expect_arch riscv64 riscv64
@@ -135,11 +159,14 @@ for major in 10 11 12; do
   expect_not_built netbsd arm64 "$major" 'does not provide a pre-built binary for netbsd-arm64'
 done
 
+# Built against glibc only, so a musl host is refused before any download.
+for arch in ppc64 riscv64 s390x; do
+  expect_package linux "$arch" glibc "@pnpm/exe.linux-$arch"
+  expect_no_package linux "$arch" musl "binary for linux-$arch on musl"
+done
+expect_package linux loong64 glibc '@pnpm/exe.linux-loong64' 12.23.0
+expect_no_package linux loong64 musl 'binary for linux-loong64 on musl' 12.23.0
 for libc in glibc musl; do
-  for arch in ppc64 riscv64 s390x; do
-    expect_package linux "$arch" "$libc" "@pnpm/exe.linux-$arch"
-  done
-  expect_package linux loong64 "$libc" '@pnpm/exe.linux-loong64' 12.23.0
   expect_package freebsd x64 "$libc" '@pnpm/exe.freebsd-x64'
   expect_package netbsd x64 "$libc" '@pnpm/exe.netbsd-x64' 12.19.0
   expect_package android arm64 "$libc" '@pnpm/exe.android-arm64'

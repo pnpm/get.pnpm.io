@@ -417,11 +417,33 @@ assert_target_is_built() {
   fi
 }
 
+# These Linux targets are built against glibc only, with no musl counterpart to
+# fall back on, so the binary cannot start on a musl-only host such as Alpine.
+# Refused here, before anything is downloaded, rather than left to fail with
+# the loader's "not found" when the installer runs the binary.
+assert_libc_is_supported() {
+  local platform arch
+  platform="$1"
+  arch="$2"
+
+  case "${platform}-${arch}" in
+    linux-loong64 | linux-ppc64 | linux-riscv64 | linux-s390x) ;;
+    *) return 0 ;;
+  esac
+  if ! is_glibc_compatible; then
+    abort \
+      "Sorry! pnpm does not provide a pre-built binary for ${platform}-${arch} on musl." \
+      "" \
+      "The ${platform}-${arch} binary requires glibc."
+  fi
+}
+
 download_and_install() {
   local platform arch libc_suffix version tmp_dir major_version asset_base
   platform="$(detect_platform)"
   arch="$(detect_arch)" || abort "Sorry! pnpm does not provide a pre-built binary for this architecture."
   libc_suffix="$(detect_libc_suffix "$platform" "$arch")"
+  assert_libc_is_supported "$platform" "$arch"
   # PNPM_VERSION takes a dist-tag, a version, or a major, as it does in
   # install.ps1.
   resolve_version "${PNPM_VERSION:-latest}"
