@@ -61,7 +61,9 @@ expect_not_built() {
   esac
 }
 
-expect_package() {
+# Runs the installer up to the download and leaves in `actual` the package it
+# asked for, or the message it refused the target with.
+run_download() {
   actual="$(
     # shellcheck disable=SC2329
     detect_platform() { printf '%s' "$mock_platform"; }
@@ -73,34 +75,23 @@ expect_package() {
     ohai() { :; }
     # Stop before downloading or executing anything.
     # shellcheck disable=SC2329
-    fetch_verified_package() { printf '%s' "$1"; exit 0; }
+    fetch_verified_package() { printf 'PACKAGE %s' "$1"; exit 0; }
     mock_platform="$1"
     mock_arch="$2"
     libc="$3"
-    PNPM_VERSION="${5:-12.0.0}" download_and_install
-  )"
-  [ "$actual" = "$4" ] || fail "$1-$2 on $3" "$4" "$actual"
+    PNPM_VERSION="$4" download_and_install
+  )" || true
+}
+
+expect_package() {
+  run_download "$1" "$2" "$3" "${5:-12.0.0}"
+  [ "$actual" = "PACKAGE $4" ] || fail "$1-$2 on $3" "PACKAGE $4" "$actual"
 }
 
 expect_no_package() {
-  actual="$(
-    # shellcheck disable=SC2329
-    detect_platform() { printf '%s' "$mock_platform"; }
-    # shellcheck disable=SC2329
-    detect_arch() { printf '%s' "$mock_arch"; }
-    # shellcheck disable=SC2329
-    is_glibc_compatible() { [ "$libc" = 'glibc' ]; }
-    # shellcheck disable=SC2329
-    ohai() { :; }
-    # Reaching the download means the target was not refused.
-    # shellcheck disable=SC2329
-    fetch_verified_package() { printf 'DOWNLOADED %s' "$1"; exit 0; }
-    mock_platform="$1"
-    mock_arch="$2"
-    libc="$3"
-    PNPM_VERSION="${5:-12.0.0}" download_and_install 2>&1
-  )" || true
+  run_download "$1" "$2" "$3" "${5:-12.0.0}"
   case "$actual" in
+    PACKAGE*) fail "$1-$2 on $3" "refused, mentioning $4" "$actual" ;;
     *"$4"*) ;;
     *) fail "$1-$2 on $3" "mentions $4" "$actual" ;;
   esac
