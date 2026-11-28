@@ -357,7 +357,7 @@ detect_arch() {
     x86_64 | amd64) arch="x64" ;;
     armv*) arch="arm" ;;
     arm64 | aarch64) arch="arm64" ;;
-    loong64 | loongarch64) arch="loong64";;
+    loong64 | loongarch64) arch="loong64" ;;
     ppc64le) arch="ppc64" ;;
     # Node names both POWER endiannesses ppc64; only little-endian is built.
     ppc64) return 1 ;;

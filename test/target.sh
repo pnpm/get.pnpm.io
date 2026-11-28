@@ -139,7 +139,7 @@ for libc in glibc musl; do
   for arch in ppc64 riscv64 s390x; do
     expect_package linux "$arch" "$libc" "@pnpm/exe.linux-$arch"
   done
-  expect_package linux loong64 $libc "@pnpm/exe.linux-loong64" 12.23.0
+  expect_package linux loong64 "$libc" '@pnpm/exe.linux-loong64' 12.23.0
   expect_package freebsd x64 "$libc" '@pnpm/exe.freebsd-x64'
   expect_package netbsd x64 "$libc" '@pnpm/exe.netbsd-x64' 12.19.0
   expect_package android arm64 "$libc" '@pnpm/exe.android-arm64'
