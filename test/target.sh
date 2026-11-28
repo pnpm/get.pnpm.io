@@ -61,7 +61,9 @@ expect_not_built() {
   esac
 }
 
-expect_package() {
+# Runs the installer up to the download and leaves in `actual` the package it
+# asked for, or the message it refused the target with.
+run_download() {
   actual="$(
     # shellcheck disable=SC2329
     detect_platform() { printf '%s' "$mock_platform"; }
@@ -73,13 +75,26 @@ expect_package() {
     ohai() { :; }
     # Stop before downloading or executing anything.
     # shellcheck disable=SC2329
-    fetch_verified_package() { printf '%s' "$1"; exit 0; }
+    fetch_verified_package() { printf 'PACKAGE %s' "$1"; exit 0; }
     mock_platform="$1"
     mock_arch="$2"
     libc="$3"
-    PNPM_VERSION="${5:-12.0.0}" download_and_install
-  )"
-  [ "$actual" = "$4" ] || fail "$1-$2 on $3" "$4" "$actual"
+    PNPM_VERSION="$4" download_and_install
+  )" || true
+}
+
+expect_package() {
+  run_download "$1" "$2" "$3" "${5:-12.0.0}"
+  [ "$actual" = "PACKAGE $4" ] || fail "$1-$2 on $3" "PACKAGE $4" "$actual"
+}
+
+expect_no_package() {
+  run_download "$1" "$2" "$3" "${5:-12.0.0}"
+  case "$actual" in
+    PACKAGE*) fail "$1-$2 on $3" "refused, mentioning $4" "$actual" ;;
+    *"$4"*) ;;
+    *) fail "$1-$2 on $3" "mentions $4" "$actual" ;;
+  esac
 }
 
 expect_arch x86_64 x64
@@ -87,6 +102,8 @@ expect_arch aarch64 arm64
 expect_arch riscv64 riscv64
 expect_arch s390x s390x
 expect_arch ppc64le ppc64
+expect_arch loongarch64 loong64
+expect_arch loong64 loong64
 expect_arch ppc64 REFUSED
 expect_arch i686 REFUSED
 expect_arch mips REFUSED
@@ -107,6 +124,7 @@ expect_built netbsd x64 12 12.19.0
 expect_built linux ppc64 12
 expect_built linux riscv64 12
 expect_built linux s390x 12
+expect_built linux loong64 12 12.23.0
 expect_not_built freebsd x64 11 'pnpm 12 does'
 expect_not_built netbsd x64 11 'pnpm 12 does'
 expect_not_built netbsd x64 12 'pnpm 12.19.0 and newer' 12.18.0
@@ -116,6 +134,8 @@ expect_built netbsd x64 13 13.0.0
 expect_not_built linux ppc64 11 'linux-ppc64'
 expect_not_built linux riscv64 11 'linux-riscv64'
 expect_not_built linux s390x 10 'linux-s390x'
+expect_not_built linux loong64 11 'pnpm 12 does'
+expect_not_built linux loong64 12 'pnpm 12.23.0 and newer' 12.22.0
 expect_built android arm64 12
 expect_built android x64 12
 expect_not_built android arm64 11 'android-arm64'
@@ -130,10 +150,14 @@ for major in 10 11 12; do
   expect_not_built netbsd arm64 "$major" 'does not provide a pre-built binary for netbsd-arm64'
 done
 
+# Built against glibc only, so a musl host is refused before any download.
+for arch in ppc64 riscv64 s390x; do
+  expect_package linux "$arch" glibc "@pnpm/exe.linux-$arch"
+  expect_no_package linux "$arch" musl "binary for linux-$arch on musl"
+done
+expect_package linux loong64 glibc '@pnpm/exe.linux-loong64' 12.23.0
+expect_no_package linux loong64 musl 'binary for linux-loong64 on musl' 12.23.0
 for libc in glibc musl; do
-  for arch in ppc64 riscv64 s390x; do
-    expect_package linux "$arch" "$libc" "@pnpm/exe.linux-$arch"
-  done
   expect_package freebsd x64 "$libc" '@pnpm/exe.freebsd-x64'
   expect_package netbsd x64 "$libc" '@pnpm/exe.netbsd-x64' 12.19.0
   expect_package android arm64 "$libc" '@pnpm/exe.android-arm64'
