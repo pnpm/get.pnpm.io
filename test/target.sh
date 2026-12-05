@@ -180,7 +180,10 @@ expect_asset() {
 # download. The older and newer majors ship a working binary.
 for version in 11.28.0 11.0.0 11.0.0-rc.1; do
   expect_no_package linux arm64 musl "pnpm v$version does not provide a working binary for arm64 musl Linux" "$version"
-  expect_no_package linux arm64 musl "npm install -g pnpm@$version" "$version"
+  run_download linux arm64 musl "$version"
+  case "$actual" in
+    *'npm install'*) fail "linux-arm64 on musl on v$version" 'no npm install hint' "$actual" ;;
+  esac
   expect_no_package linux arm64 musl 'PNPM_VERSION=12' "$version"
 done
 expect_asset arm64 musl 10.33.0 pnpm-linuxstatic-arm64
