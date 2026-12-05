@@ -512,9 +512,8 @@ download_and_install() {
     abort \
       "pnpm v${version} does not provide a working binary for arm64 musl Linux (linux-arm64-musl)." \
       "" \
-      "Install pnpm a different way instead:" \
-      "  npm install -g pnpm@${version}    # uses your system Node.js" \
-      "  PNPM_VERSION=12 sh -c \"\$(curl -fsSL https://get.pnpm.io/install.sh)\"    # pnpm v12 ships one" \
+      "pnpm 12 does. Install it with:" \
+      "  PNPM_VERSION=12 sh -c \"\$(curl -fsSL https://get.pnpm.io/install.sh)\"" \
       "" \
       "More context: https://github.com/pnpm/pnpm/issues/10443"
   fi
