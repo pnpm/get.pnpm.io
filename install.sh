@@ -504,6 +504,21 @@ download_and_install() {
       "More context: https://github.com/pnpm/pnpm/issues/11423"
   fi
 
+  # Every pnpm v11 build for arm64 musl Linux segfaults at startup, and the
+  # later v11 releases no longer publish one. v10 and older ship a working
+  # `pnpm-linuxstatic-arm64`, and v12 ships `@pnpm/exe.linux-arm64-musl`.
+  # See https://github.com/pnpm/pnpm/issues/10443.
+  if [ "${platform}-${arch}${libc_suffix}" = 'linux-arm64-musl' ] && [ "$major_version" -eq 11 ]; then
+    abort \
+      "pnpm v${version} does not provide a working binary for arm64 musl Linux (linux-arm64-musl)." \
+      "" \
+      "Install pnpm a different way instead:" \
+      "  npm install -g pnpm@${version}    # uses your system Node.js" \
+      "  PNPM_VERSION=12 sh -c \"\$(curl -fsSL https://get.pnpm.io/install.sh)\"    # pnpm v12 ships one" \
+      "" \
+      "More context: https://github.com/pnpm/pnpm/issues/10443"
+  fi
+
   # install to PNPM_HOME, defaulting to ~/.pnpm
   tmp_dir="$(mktemp -d)" || abort "Tmpdir Error!"
   # Use double quotes with single-quoted variable to interpolate at trap setup time.

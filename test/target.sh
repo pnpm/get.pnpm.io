@@ -61,8 +61,8 @@ expect_not_built() {
   esac
 }
 
-# Runs the installer up to the download and leaves in `actual` the package it
-# asked for, or the message it refused the target with.
+# Runs the installer up to the download and leaves in `actual` the package or
+# release asset it asked for, or the message it refused the target with.
 run_download() {
   actual="$(
     # shellcheck disable=SC2329
@@ -76,10 +76,14 @@ run_download() {
     # Stop before downloading or executing anything.
     # shellcheck disable=SC2329
     fetch_verified_package() { printf 'PACKAGE %s' "$1"; exit 0; }
+    # Its stdout is redirected to the download destination, so it reports on
+    # stderr.
+    # shellcheck disable=SC2329
+    download() { printf 'ASSET %s' "${1##*/}" >&2; exit 0; }
     mock_platform="$1"
     mock_arch="$2"
     libc="$3"
-    PNPM_VERSION="$4" download_and_install
+    PNPM_VERSION="$4" download_and_install 2>&1
   )" || true
 }
 
@@ -166,6 +170,22 @@ for arch in x64 arm64; do
   expect_package linux "$arch" glibc "@pnpm/exe.linux-$arch"
   expect_package linux "$arch" musl "@pnpm/exe.linux-$arch-musl"
 done
+
+expect_asset() {
+  run_download linux "$1" "$2" "$3"
+  [ "$actual" = "ASSET $4" ] || fail "linux-$1 on $2 on v$3" "ASSET $4" "$actual"
+}
+
+# Every v11 arm64 musl build crashes at startup, so it is refused before any
+# download. The older and newer majors ship a working binary.
+for version in 11.28.0 11.0.0 11.0.0-rc.1; do
+  expect_no_package linux arm64 musl "pnpm v$version does not provide a working binary for arm64 musl Linux" "$version"
+  expect_no_package linux arm64 musl "npm install -g pnpm@$version" "$version"
+  expect_no_package linux arm64 musl 'PNPM_VERSION=12' "$version"
+done
+expect_asset arm64 musl 10.33.0 pnpm-linuxstatic-arm64
+expect_asset arm64 glibc 11.28.0 pnpm-linux-arm64.tar.gz
+expect_asset x64 musl 11.28.0 pnpm-linux-x64-musl.tar.gz
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures case(s) failed"
