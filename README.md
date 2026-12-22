@@ -38,6 +38,21 @@ CI jobs can fall back to the release when get.pnpm.io fails:
   && sh /tmp/pnpm-install.sh
 ```
 
+<details>
+  <summary>If you prefer gh (GitHub CLI)</summary>:
+
+Use `gh release download`:
+
+```sh
+gh release download -R pnpm/get.pnpm.io -p install.sh -O- | sh -
+```
+
+```sh
+gh release download -R pnpm/get.pnpm.io -p install.sh -O /tmp/pnpm-install.sh && sh /tmp/pnpm-install.sh
+```
+
+</details>
+
 ## Verifying files
 
 The installer scripts served from this site are listed in [`SHASUMS256.txt`](https://get.pnpm.io/SHASUMS256.txt),
